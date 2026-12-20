@@ -1,0 +1,51 @@
+# Architecture
+
+## Context
+
+The browser talks to the control plane over HTTPS and WSS. Audio goes directly to the LiveKit node that holds the room. Diagram: [diagrams/context.mmd](diagrams/context.mmd).
+
+In scope: rooms, membership, invites, kick, voice join/leave, placement, failover. Membership is unlimited. A room admits at most 25 users in voice.  
+Out of scope: video, chat, guilds, multi-region, splitting one room across several SFUs.
+
+## Containers
+
+| Component | Role |
+|---|---|
+| nginx + VIP | TLS, HTTP to Room Service, WS to Realtime Gateway |
+| Room Service | client JWT, rooms, membership, kick, LiveKit token |
+| Orchestrator | placement, failover, command to the Agent of one node |
+| Realtime Gateway | WS auth and room events |
+| Node Agent | one per media host: heartbeat, ownership, LiveKit API |
+| LiveKit + TURN | SFU of that host; TURN is enabled in LiveKit config |
+| systemd | stop LiveKit if the Agent process is gone |
+| Postgres | users, rooms, invites, memberships |
+| Redis | placement, voice presence, heartbeats, pub/sub |
+
+A new media host is LiveKit + TURN, Node Agent, and systemd. Orchestrator calls the Agent by `node:{id}:addr`.
+
+Client JWT is issued by Room Service and checked by Room Service and Realtime Gateway.  
+`voice/join` returns a LiveKit access token signed with that node's secret. LiveKit checks this token. The client JWT is not sent to LiveKit.
+
+`nodeId` is the LiveKit that holds the room. `placementIteration` is the placement counter and grows when the room moves.
+
+## Data
+
+Postgres stores durable state. All reads and writes go to the primary through HAProxy `:5432`. Replicas exist for failover. Patroni and etcd promote a replica.
+
+Redis stores live state: `{nodeId, placementIteration}`, who is in voice, membership cache, heartbeats, node addresses. Sentinel returns the current Redis primary.
+
+Room events go through Redis `room-events`. Realtime Gateway pushes them to its sockets.
+
+## Runtime
+
+Login and the sidebar read Postgres. `voice/join` checks membership and the voice cap in Redis, then returns the LiveKit URL and token. If the room already has 25 users in voice, join returns 409. A user who is already in that voice room can reconnect.
+
+If a media node dies: close rooms on A, place them on B, increment `placementIteration`, send `relocate` with a new token. If the client has no WS, it calls `voice/join` after the audio drop and lands on B.
+
+No node capacity → 503.
+
+## Deployment
+
+See [diagrams/deployment.mmd](diagrams/deployment.mmd).
+
+The baseline decision is [ADR 0001](adr/0001-initial-design.md).

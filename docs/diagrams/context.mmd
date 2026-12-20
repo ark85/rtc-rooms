@@ -1,0 +1,17 @@
+flowchart LR
+  user[Browser]
+  nx[nginx]
+  rs[Room Service]
+  rg[Realtime Gateway]
+  orch[Orchestrator]
+  agent[Node Agent]
+  lk[LiveKit]
+
+  user -->|HTTPS| nx
+  user -->|WSS| nx
+  nx --> rs
+  nx --> rg
+  rs --> orch
+  orch --> agent
+  agent --> lk
+  user -->|WebRTC audio| lk

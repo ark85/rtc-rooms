@@ -1,0 +1,27 @@
+flowchart TB
+  C[Browser]
+  NX[nginx]
+  RS[Room Service]
+  OR[Orchestrator]
+  RGW[Realtime Gateway]
+  NA[Node Agent]
+  WD[systemd]
+  LK[LiveKit + TURN]
+  PG[(Postgres primary)]
+  RD[(Redis)]
+
+  C -->|HTTPS| NX
+  C -->|WSS| NX
+  C -->|WebRTC| LK
+  NX --> RS
+  NX --> RGW
+  RS --> PG
+  RS --> RD
+  RS --> OR
+  RS -->|room-events| RD
+  RGW --> RD
+  OR --> RD
+  OR -->|node addr| NA
+  NA -->|LiveKit API| LK
+  NA --> RD
+  WD -->|no Agent: stop| LK

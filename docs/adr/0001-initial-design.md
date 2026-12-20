@@ -1,0 +1,60 @@
+# ADR 0001. Initial design
+
+- Status: Accepted
+- Date: 2026-12-21
+
+## Context
+
+rtc-rooms is voice rooms: rooms, membership, invites, kick. No guilds, chat, or video.
+
+Audio on one SFU grows as `n(n−1)`. A dead media host drops the call. Room control must survive that host. Target: 1M concurrent voice users, join p95 &lt; 1.5 s, failover RTO p95 &lt; 10 s, one datacenter.
+
+## Decision
+
+Own control plane plus one independent LiveKit per media host. LiveKit runs without a shared Redis. Placement and failover stay ours.
+
+One room sits on one LiveKit. Membership has no size cap. A room admits at most 25 users in voice. Voice leave does not leave the room. Kick deletes membership.
+
+### Control plane
+
+| Component | Role |
+|---|---|
+| nginx + VIP | TLS; HTTP to Room Service; WS to Realtime Gateway |
+| Room Service | client JWT, rooms, membership, kick, LiveKit token |
+| Orchestrator | placement, failover, command to the Agent of one node |
+| Realtime Gateway | WS auth and room events |
+| Node Agent | one per media host: heartbeat, ownership, LiveKit API |
+| systemd | stop LiveKit if the Agent process is gone |
+
+A new media host is LiveKit + TURN, Node Agent, and systemd. Orchestrator calls the Agent by `node:{id}:addr`.
+
+### Tokens
+
+Client JWT is issued by Room Service and checked by Room Service and Realtime Gateway.
+
+`voice/join` returns a LiveKit access token signed with that node's secret. LiveKit checks this token. The client JWT is not sent to LiveKit.
+
+### Data
+
+Postgres: users, rooms, invites, memberships. All reads and writes go to the primary through HAProxy `:5432`. Replicas exist for failover.
+
+Redis: `{nodeId, placementIteration}`, voice presence, membership cache, heartbeats, node addresses. Sentinel returns the current Redis primary.
+
+`nodeId` is the LiveKit that holds the room. `placementIteration` grows when the room moves.
+
+### Runtime
+
+The browser uses HTTPS and WSS through nginx. Audio goes directly to the LiveKit of the placed room.
+
+If a media node dies: close rooms on A, place them on B, increment `placementIteration`, send `relocate` with a new token. If the client has no WS, it calls `voice/join` after the audio drop.
+
+No node capacity → 503. Room already has 25 users in voice → 409. A user already in that voice room can reconnect.
+
+Details: [architecture.md](../architecture.md), [diagrams](../diagrams/).
+
+## Consequences
+
+- Media scales by adding hosts. One room is not split across SFUs.
+- Failover reconnects clients. Seamless RTP is out of scope.
+- LiveKit cluster mode is unused, so a room cannot silently land on two nodes.
+- Later ADRs record changes against this baseline.
