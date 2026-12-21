@@ -5,7 +5,7 @@
 The browser talks to the control plane over HTTPS and WSS. Audio goes directly to the LiveKit node that holds the room. Diagram: [diagrams/context.mmd](diagrams/context.mmd).
 
 In scope: rooms, membership, invites, kick, voice join/leave, placement, failover. Membership is unlimited. A room admits at most 25 users in voice.  
-Out of scope: video, chat, guilds, multi-region, splitting one room across several SFUs.
+Out of scope: video, chat, guilds, multi-region, splitting one room across several SFUs, moving a room off a live node because audio is poor.
 
 ## Containers
 
@@ -38,11 +38,13 @@ Room events go through Redis `room-events`. Realtime Gateway pushes them to its 
 
 ## Runtime
 
-Login and the sidebar read Postgres. `voice/join` checks membership and the voice cap in Redis, then returns the LiveKit URL and token. If the room already has 25 users in voice, join returns 409. A user who is already in that voice room can reconnect.
+Login and the sidebar read Postgres. `voice/join` checks membership and the voice cap in Redis, then returns the LiveKit URL and token. If the room already has 25 users in voice, join returns 409. A user who is already in that voice room can reconnect. A new `voice/join` of the same user closes the previous voice session and emits `voice_left`.
 
-If a media node dies: close rooms on A, place them on B, increment `placementIteration`, send `relocate` with a new token. If the client has no WS, it calls `voice/join` after the audio drop and lands on B.
+If the client never connects to LiveKit, or LiveKit reports disconnect while the room stays on that node, voice presence is cleared and the room gets `voice_left`. Silence does not clear presence. Failover keeps voice presence.
 
-No node capacity → 503.
+If a media node dies: close rooms on A, place them on B, increment `placementIteration`, send `relocate` with a new token. If the client has no WS, it calls `voice/join` after the audio drop and lands on B. Stopping a node for maintenance uses the same path.
+
+No node capacity → 503. After 503 or a drop, the client retries after a random pause of up to 1 s. Cluster capacity covers the seasonal peak of 3M users in voice and spare capacity to place rooms from failed media nodes.
 
 ## Deployment
 

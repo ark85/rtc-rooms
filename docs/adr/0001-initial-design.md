@@ -7,7 +7,7 @@
 
 rtc-rooms is voice rooms: rooms, membership, invites, kick. No guilds, chat, or video.
 
-Audio on one SFU grows as `n(n−1)`. A dead media host drops the call. Room control must survive that host. Target: 1M concurrent voice users, join p95 &lt; 1.5 s, failover RTO p95 &lt; 10 s, one datacenter.
+Audio on one SFU grows as `n(n−1)`. A dead media host drops the call. Room control must survive that host. A client can also disappear without `voice/leave`. Target: 1M concurrent voice users, seasonal peak 3M, join p95 &lt; 1.5 s, failover RTO p95 &lt; 10 s, one datacenter.
 
 ## Decision
 
@@ -46,9 +46,15 @@ Redis: `{nodeId, placementIteration}`, voice presence, membership cache, heartbe
 
 The browser uses HTTPS and WSS through nginx. Audio goes directly to the LiveKit of the placed room.
 
-If a media node dies: close rooms on A, place them on B, increment `placementIteration`, send `relocate` with a new token. If the client has no WS, it calls `voice/join` after the audio drop.
+If a media node dies: close rooms on A, place them on B, increment `placementIteration`, send `relocate` with a new token. If the client has no WS, it calls `voice/join` after the audio drop. Stopping a node for maintenance uses the same path. Failover keeps voice presence.
 
-No node capacity → 503. Room already has 25 users in voice → 409. A user already in that voice room can reconnect.
+No node capacity → 503. Room already has 25 users in voice → 409. A user already in that voice room can reconnect. After 503 or a drop, the client retries after a random pause of up to 1 s.
+
+A new `voice/join` of the same user closes the previous voice session and emits `voice_left`. If the client never connects to LiveKit, or LiveKit reports disconnect while the room stays on that node, voice presence is cleared and the room gets `voice_left`. Silence does not clear presence.
+
+Cluster capacity covers the seasonal peak of 3M users in voice and spare capacity to place rooms from failed media nodes. The 3M figure is the peak to serve, not the spare.
+
+Automatic move of a room off a live node because audio is poor is out of scope.
 
 Details: [architecture.md](../architecture.md), [diagrams](../diagrams/).
 
@@ -57,4 +63,6 @@ Details: [architecture.md](../architecture.md), [diagrams](../diagrams/).
 - Media scales by adding hosts. One room is not split across SFUs.
 - Failover reconnects clients. Seamless RTP is out of scope.
 - LiveKit cluster mode is unused, so a room cannot silently land on two nodes.
+- A vanished client does not keep a voice slot. One user has one voice connection.
+- Reconnect after a drop is spread out. Failover at peak depends on spare media capacity.
 - Later ADRs record changes against this baseline.
