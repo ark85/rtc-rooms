@@ -5,7 +5,7 @@
 The browser talks to the control plane over HTTPS and WSS. Audio goes directly to the LiveKit node that holds the room. Diagram: [diagrams/context.mmd](diagrams/context.mmd).
 
 In scope: rooms, membership, invites, kick, voice join/leave, placement, failover. Membership is unlimited. A room admits at most 25 users in voice.  
-Out of scope: video, chat, guilds, multi-region, splitting one room across several SFUs, moving a room off a live node because audio is poor.
+Out of scope: video, chat, guilds, multi-region, splitting one room across several SFUs, moving a room off a live node because audio is poor, relay for networks that block direct UDP. Clients are ordinary users; audio goes to LiveKit over UDP.
 
 ## Containers
 
@@ -16,12 +16,14 @@ Out of scope: video, chat, guilds, multi-region, splitting one room across sever
 | Orchestrator | placement, failover, command to the Agent of one node |
 | Realtime Gateway | WS auth and room events |
 | Node Agent | one per media host: heartbeat, ownership, LiveKit API |
-| LiveKit + TURN | SFU of that host; TURN is enabled in LiveKit config |
+| LiveKit | SFU of that host |
 | systemd | stop LiveKit if the Agent process is gone |
 | Postgres | users, rooms, invites, memberships |
 | Redis | placement, voice presence, heartbeats, pub/sub |
 
-A new media host is LiveKit + TURN, Node Agent, and systemd. Orchestrator calls the Agent by `node:{id}:addr`.
+A new media host is LiveKit, Node Agent, and systemd. Orchestrator calls the Agent by `node:{id}:addr`.
+
+LiveKit has a built-in relay, `turn.enabled`, off by default. It can be turned on later. It is out of scope.
 
 Client JWT is issued by Room Service and checked by Room Service and Realtime Gateway.  
 `voice/join` returns a LiveKit access token signed with that node's secret. LiveKit checks this token. The client JWT is not sent to LiveKit.

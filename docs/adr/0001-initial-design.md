@@ -26,7 +26,7 @@ One room sits on one LiveKit. Membership has no size cap. A room admits at most 
 | Node Agent | one per media host: heartbeat, ownership, LiveKit API |
 | systemd | stop LiveKit if the Agent process is gone |
 
-A new media host is LiveKit + TURN, Node Agent, and systemd. Orchestrator calls the Agent by `node:{id}:addr`.
+A new media host is LiveKit, Node Agent, and systemd. Orchestrator calls the Agent by `node:{id}:addr`. Clients reach LiveKit over direct UDP.
 
 ### Tokens
 
@@ -54,7 +54,7 @@ A new `voice/join` of the same user closes the previous voice session and emits 
 
 Cluster capacity covers the seasonal peak of 3M users in voice and spare capacity to place rooms from failed media nodes. The 3M figure is the peak to serve, not the spare.
 
-Automatic move of a room off a live node because audio is poor is out of scope.
+Automatic move of a room off a live node because audio is poor is out of scope. Relay for networks that block direct UDP is out of scope. LiveKit can enable its built-in relay later with `turn.enabled`.
 
 Details: [architecture.md](../architecture.md), [diagrams](../diagrams/).
 
