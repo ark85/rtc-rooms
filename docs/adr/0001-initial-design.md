@@ -38,7 +38,7 @@ Client JWT is issued by Room Service and checked by Room Service and Room Realti
 
 Postgres: users, rooms, invites, memberships. All reads and writes go to the primary through HAProxy `:5432`. Replicas exist for failover.
 
-Redis: `{nodeId, placementIteration}`, voice presence, membership cache, heartbeats, node addresses. Sentinel returns the current Redis primary.
+Redis: `{nodeId, placementIteration}`, voice presence, membership cache, heartbeats, node addresses. Sentinel returns the current Redis primary and detects a dead primary within 1–3 s. If Redis is down or a primary election is in progress, users already in voice stay on the current LiveKit.
 
 `nodeId` is the LiveKit that holds the room. `placementIteration` grows when the room moves.
 

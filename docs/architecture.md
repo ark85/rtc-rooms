@@ -34,7 +34,9 @@ Client JWT is issued by Room Service and checked by Room Service and Room Realti
 
 Postgres stores durable state. All reads and writes go to the primary through HAProxy `:5432`. Replicas exist for failover. Patroni and etcd promote a replica.
 
-Redis stores live state: `{nodeId, placementIteration}`, who is in voice, membership cache, heartbeats, node addresses. Sentinel returns the current Redis primary.
+Redis stores live state: `{nodeId, placementIteration}`, who is in voice, membership cache, heartbeats, node addresses. Sentinel returns the current Redis primary and detects a dead primary within 1–3 s.
+
+If Redis is down or a primary election is in progress, users already in voice stay on the current LiveKit. New `voice/join`, placement, and failover wait for Redis. A Node Agent stops LiveKit after 5 s without ownership only when Redis is reachable and the rooms are no longer his.
 
 Room events go through Redis `room-events`. Room Realtime GW pushes them to its sockets.
 
