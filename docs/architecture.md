@@ -57,3 +57,5 @@ No node capacity → 503. After 503 or a drop, the client retries after a random
 See [diagrams/deployment.mmd](diagrams/deployment.mmd).
 
 The baseline decision is [ADR 0001](adr/0001-initial-design.md).
+
+Contracts between services: [contracts.md](contracts.md), [ADR 0002](adr/0002-contracts-and-local-stand.md).
