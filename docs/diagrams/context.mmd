@@ -1,0 +1,23 @@
+flowchart LR
+  U[Users]
+  NX[Entry]
+  RS[Room Service]
+  RGW[Room Realtime GW]
+  OR[Room Orchestrator]
+  NA[Room Node Agent]
+  LK[LiveKit]
+
+  U -->|HTTPS| NX
+  U -->|WSS| NX
+  NX --> RS
+  NX --> RGW
+  RS --> OR
+  OR --> NA
+  NA --> LK
+  U -->|WebRTC audio| LK
+
+  U ~~~ NX
+  NX ~~~ RS
+  RS ~~~ OR
+  OR ~~~ NA
+  NA ~~~ LK

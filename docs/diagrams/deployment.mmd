@@ -1,0 +1,63 @@
+flowchart LR
+  U[Users]
+
+  subgraph entry["Entry"]
+    VIP[VirtualIP]
+    NX1[nginx 1]
+    NX2[nginx 2]
+  end
+
+  RS[Room Service xN]
+  RGW[Room Realtime GW xN]
+  OR[Room Orchestrator xN]
+
+  subgraph pg["Postgres HA"]
+    HAP[HAProxy :5432]
+    PG1[(primary)]
+    PG2[(replica)]
+    PG3[(replica)]
+    ETCD[etcd x3]
+  end
+
+  subgraph rd["Redis HA"]
+    SENT[Sentinel x3]
+    RDP[(primary)]
+    RDR[(replica)]
+  end
+
+  subgraph media["Media host"]
+    NA[Room Node Agent]
+    LK[LiveKit]
+    SYS[systemd]
+  end
+
+  U -->|HTTPS / WSS| VIP
+  VIP --> NX1
+  VIP --> NX2
+  NX1 --> RS
+  NX2 --> RS
+  NX1 --> RGW
+  NX2 --> RGW
+  U -->|WebRTC| LK
+
+  RS -->|all SQL| HAP
+  HAP --> PG1
+  PG1 -.->|WAL| PG2
+  PG1 -.->|WAL| PG3
+
+  RS --> SENT
+  RGW --> SENT
+  OR --> SENT
+  NA --> SENT
+  SENT --> RDP
+  RDP --> RDR
+
+  RS -->|place| OR
+  OR -->|node addr| NA
+  NA --> LK
+  SYS -->|no Agent: stop| LK
+
+  U ~~~ VIP
+  VIP ~~~ RS
+  RS ~~~ HAP
+  HAP ~~~ NA

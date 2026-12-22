@@ -1,0 +1,37 @@
+sequenceDiagram
+  participant U as Users
+  participant E as Entry
+  participant RS as Room Service
+  participant OR as Room Orchestrator
+  participant RD as Redis
+  participant PG as Postgres
+  participant GW as Room Realtime GW
+  participant LK as LiveKit
+
+  U->>E: POST /rooms/{id}/voice/join
+  E->>RS: HTTP
+  RS->>RS: check client JWT
+  RS->>RD: membership cache
+  opt cache miss
+    RS->>PG: membership
+  end
+  RS->>OR: place or get room
+  OR->>RD: nodeId, placementIteration
+  Note over OR,RD: no node capacity: 503
+  RS->>RD: atomic take voice slot
+  Note over RS,RD: already 25 and user not in this voice: 409. Same user reconnects without a new slot
+  opt user already in voice
+    RS->>RD: close previous session, PUBLISH voice_left
+  end
+  RS->>RS: sign LiveKit token with node secret
+  RS-->>U: LiveKit URL and token
+  U->>E: WSS subscribe room
+  E->>GW: WS
+  U->>LK: connect with LiveKit token
+  LK->>LK: check token
+  U->>LK: WebRTC audio
+  RS->>RD: PUBLISH voice_joined
+  RD-->>GW: room-events
+  GW-->>U: voice_joined
+
+  Note over RS,LK: no LiveKit connect in 15 s, or disconnect on the same node: clear presence, voice_left. Failover keeps presence
