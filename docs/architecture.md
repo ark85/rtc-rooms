@@ -15,7 +15,7 @@ Out of scope: video, chat, guilds, multi-region, splitting one room across sever
 | Room Service      | client JWT, rooms, membership, kick, LiveKit token                     |
 | Room Orchestrator | placement, failover, command to the Agent of one node                  |
 | Room Realtime GW  | WS auth and room events                                                |
-| Room Node Agent        | one per Media host: heartbeat, ownership, LiveKit API                  |
+| Room Node Agent   | one per Media host: heartbeat, ownership, LiveKit API                  |
 | LiveKit           | SFU of that host                                                       |
 | systemd           | stop LiveKit if the Agent process is gone                              |
 | Postgres          | users, rooms, invites, memberships                                     |
@@ -41,6 +41,8 @@ If Redis is down or a primary election is in progress, users already in voice st
 Room events go through Redis `room-events`. Room Realtime GW pushes them to its sockets.
 
 ## Runtime
+
+Diagrams: [diagrams/flows/voice-join.mmd](diagrams/flows/voice-join.mmd), [diagrams/flows/failover.mmd](diagrams/flows/failover.mmd).
 
 Login and the sidebar read Postgres. `voice/join` checks membership and the voice cap in Redis, then returns the LiveKit URL and token. Room Service checks the cap and takes the voice slot in one atomic Redis operation, so two joins at 24 users cannot both succeed. If the room already has 25 users in voice, join returns 409. A user who is already in that voice room can reconnect. A new `voice/join` of the same user closes the previous voice session and emits `voice_left`.
 

@@ -10,4 +10,6 @@ Target: 1M concurrent voice users, join p95 &lt; 1.5 s, failover RTO p95 &lt; 10
 | [diagrams/context.mmd](diagrams/context.mmd) | C4 L1 |
 | [diagrams/containers.mmd](diagrams/containers.mmd) | C4 L2 |
 | [diagrams/deployment.mmd](diagrams/deployment.mmd) | processes, replicas, proxies |
+| [diagrams/flows/voice-join.mmd](diagrams/flows/voice-join.mmd) | voice join |
+| [diagrams/flows/failover.mmd](diagrams/flows/failover.mmd) | media node failover |
 | [adr/](adr/) | architecture decisions; [0001](adr/0001-initial-design.md) is the initial design |

@@ -1,0 +1,40 @@
+sequenceDiagram
+  participant NA as Room Node Agent A
+  participant OR as Room Orchestrator
+  participant RD as Redis
+  participant RS as Room Service
+  participant GW as Room Realtime GW
+  participant U as Users
+  participant LKA as LiveKit A
+  participant LKB as LiveKit B
+
+  NA->>RD: heartbeat
+  OR->>RD: heartbeat of A missed
+  Note over OR,RD: Redis down: rooms stay on A, move waits. Agent keeps rooms if Redis is unreachable
+  OR->>RD: rooms on A, node:A:addr
+  alt Agent reachable
+    OR->>NA: close rooms
+    NA->>LKA: close rooms
+    NA-->>OR: closed
+  else Agent process gone
+    Note over NA,LKA: systemd stops LiveKit
+  else Agent isolated, Redis reachable
+    Note over NA,RD: no ownership for 5 s: Agent stops LiveKit
+  end
+  OR->>RD: place rooms on B, placementIteration+1
+  OR->>RD: who is in voice
+  OR->>RS: LiveKit token for B
+  RS-->>OR: token
+  OR->>RD: PUBLISH relocate
+  RD-->>GW: room-events
+  alt client has WS
+    GW-->>U: relocate, URL and token of B
+    U->>LKA: disconnect
+    U->>LKB: connect
+  else no WS
+    Note over U: audio drop, random pause up to 1 s
+    U->>RS: voice/join
+    RS-->>U: URL and token of B
+    U->>LKB: connect
+  end
+  Note over OR,RD: failover keeps voice presence. Maintenance uses the same path
