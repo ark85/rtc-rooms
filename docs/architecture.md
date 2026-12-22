@@ -4,7 +4,7 @@
 
 Users talk to Entry over HTTPS and WSS. Audio goes directly to the LiveKit node that holds the room. Diagram: [diagrams/context.mmd](diagrams/context.mmd).
 
-In scope: rooms, membership, invites, kick, voice join/leave, placement, failover. Membership is unlimited. A room admits at most 25 users in voice.  
+In scope: rooms, membership, invites, kick, voice join/leave, placement, failover. Membership is unlimited. A room admits at most 25 users in voice. Two concurrent `voice/join` calls cannot seat a 26th user.  
 Out of scope: video, chat, guilds, multi-region, splitting one room across several SFUs, moving a room off a live node because audio is poor, relay for networks that block direct UDP. Clients are ordinary users; audio goes to LiveKit over UDP.
 
 ## Containers
@@ -15,13 +15,13 @@ Out of scope: video, chat, guilds, multi-region, splitting one room across sever
 | Room Service      | client JWT, rooms, membership, kick, LiveKit token                     |
 | Room Orchestrator | placement, failover, command to the Agent of one node                  |
 | Room Realtime GW  | WS auth and room events                                                |
-| Node Agent        | one per Media host: heartbeat, ownership, LiveKit API                  |
+| Room Node Agent        | one per Media host: heartbeat, ownership, LiveKit API                  |
 | LiveKit           | SFU of that host                                                       |
 | systemd           | stop LiveKit if the Agent process is gone                              |
 | Postgres          | users, rooms, invites, memberships                                     |
 | Redis             | placement, voice presence, heartbeats, pub/sub                         |
 
-A new Media host is LiveKit, Node Agent, and systemd. Room Orchestrator calls the Agent by `node:{id}:addr`.
+A new Media host is LiveKit, Room Node Agent, and systemd. Room Orchestrator calls the Agent by `node:{id}:addr`.
 
 LiveKit has a built-in relay, `turn.enabled`, off by default. It can be turned on later. It is out of scope.
 
@@ -34,17 +34,17 @@ Client JWT is issued by Room Service and checked by Room Service and Room Realti
 
 Postgres stores durable state. All reads and writes go to the primary through HAProxy `:5432`. Replicas exist for failover. Patroni and etcd promote a replica.
 
-Redis stores live state: `{nodeId, placementIteration}`, who is in voice, membership cache, heartbeats, node addresses. Sentinel returns the current Redis primary and detects a dead primary within 1–3 s.
+Redis stores live state: `{nodeId, placementIteration}`, who is in voice, membership cache, heartbeats, node addresses. Sentinel returns the current Redis primary and detects a dead primary within 1–3 s. Redis keeps this state on disk with AOF or RDB, and eviction is off.
 
-If Redis is down or a primary election is in progress, users already in voice stay on the current LiveKit. New `voice/join`, placement, and failover wait for Redis. A Node Agent stops LiveKit after 5 s without ownership only when Redis is reachable and the rooms are no longer his.
+If Redis is down or a primary election is in progress, users already in voice stay on the current LiveKit. New `voice/join`, placement, and failover wait for Redis. If a Media host dies while Redis is down, room move starts after Redis is back. A Room Node Agent stops LiveKit after 5 s without ownership only when Redis is reachable and the rooms are no longer his.
 
 Room events go through Redis `room-events`. Room Realtime GW pushes them to its sockets.
 
 ## Runtime
 
-Login and the sidebar read Postgres. `voice/join` checks membership and the voice cap in Redis, then returns the LiveKit URL and token. If the room already has 25 users in voice, join returns 409. A user who is already in that voice room can reconnect. A new `voice/join` of the same user closes the previous voice session and emits `voice_left`.
+Login and the sidebar read Postgres. `voice/join` checks membership and the voice cap in Redis, then returns the LiveKit URL and token. Room Service checks the cap and takes the voice slot in one atomic Redis operation, so two joins at 24 users cannot both succeed. If the room already has 25 users in voice, join returns 409. A user who is already in that voice room can reconnect. A new `voice/join` of the same user closes the previous voice session and emits `voice_left`.
 
-If the client never connects to LiveKit, or LiveKit reports disconnect while the room stays on that node, voice presence is cleared and the room gets `voice_left`. Silence does not clear presence. Failover keeps voice presence.
+If the client does not connect to LiveKit within 15 s after `voice/join`, Room Service clears voice presence and the room gets `voice_left`. If LiveKit reports disconnect while the room stays on that node, voice presence is also cleared. Silence does not clear presence. Failover keeps voice presence.
 
 If a media node dies: close rooms on A, place them on B, increment `placementIteration`, send `relocate` with a new token. If the client has no WS, it calls `voice/join` after the audio drop and lands on B. Stopping a node for maintenance uses the same path.
 
