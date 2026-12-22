@@ -7,30 +7,30 @@
 
 rtc-rooms is voice rooms: rooms, membership, invites, kick. No guilds, chat, or video.
 
-Audio on one SFU grows as `n(n−1)`. A dead media host drops the call. Room control must survive that host. A client can also disappear without `voice/leave`. Target: 1M concurrent voice users, seasonal peak 3M, join p95 &lt; 1.5 s, failover RTO p95 &lt; 10 s, one datacenter.
+Audio on one SFU grows as `n(n−1)`. A dead Media host drops the call. Room control must survive that host. A client can also disappear without `voice/leave`. Target: 1M concurrent voice users, seasonal peak 3M, join p95 &lt; 1.5 s, failover RTO p95 &lt; 10 s, one datacenter.
 
 ## Decision
 
-Own control plane plus one independent LiveKit per media host. LiveKit runs without a shared Redis. Placement and failover stay ours.
+Own room services plus one independent LiveKit per Media host. LiveKit runs without a shared Redis. Placement and failover stay ours.
 
 One room sits on one LiveKit. Membership has no size cap. A room admits at most 25 users in voice. Voice leave does not leave the room. Kick deletes membership.
 
-### Control plane
+### Services
 
-| Component | Role |
-|---|---|
-| nginx + VIP | TLS; HTTP to Room Service; WS to Realtime Gateway |
-| Room Service | client JWT, rooms, membership, kick, LiveKit token |
-| Orchestrator | placement, failover, command to the Agent of one node |
-| Realtime Gateway | WS auth and room events |
-| Node Agent | one per media host: heartbeat, ownership, LiveKit API |
-| systemd | stop LiveKit if the Agent process is gone |
+| Component         | Role                                                                   |
+|-------------------|------------------------------------------------------------------------|
+| Entry             | VirtualIP and nginx: TLS; HTTP to Room Service; WS to Room Realtime GW |
+| Room Service      | client JWT, rooms, membership, kick, LiveKit token                     |
+| Room Orchestrator | placement, failover, command to the Agent of one node                  |
+| Room Realtime GW  | WS auth and room events                                                |
+| Node Agent        | one per Media host: heartbeat, ownership, LiveKit API                  |
+| systemd           | stop LiveKit if the Agent process is gone                              |
 
-A new media host is LiveKit, Node Agent, and systemd. Orchestrator calls the Agent by `node:{id}:addr`. Clients reach LiveKit over direct UDP.
+A new Media host is LiveKit, Node Agent, and systemd. Room Orchestrator calls the Agent by `node:{id}:addr`. Clients reach LiveKit over direct UDP.
 
 ### Tokens
 
-Client JWT is issued by Room Service and checked by Room Service and Realtime Gateway.
+Client JWT is issued by Room Service and checked by Room Service and Room Realtime GW.
 
 `voice/join` returns a LiveKit access token signed with that node's secret. LiveKit checks this token. The client JWT is not sent to LiveKit.
 
@@ -44,7 +44,7 @@ Redis: `{nodeId, placementIteration}`, voice presence, membership cache, heartbe
 
 ### Runtime
 
-The browser uses HTTPS and WSS through nginx. Audio goes directly to the LiveKit of the placed room.
+Users use HTTPS and WSS through Entry. Audio goes directly to the LiveKit of the placed room.
 
 If a media node dies: close rooms on A, place them on B, increment `placementIteration`, send `relocate` with a new token. If the client has no WS, it calls `voice/join` after the audio drop. Stopping a node for maintenance uses the same path. Failover keeps voice presence.
 

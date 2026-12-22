@@ -1,17 +1,23 @@
 flowchart LR
-  user[Browser]
-  nx[nginx]
-  rs[Room Service]
-  rg[Realtime Gateway]
-  orch[Orchestrator]
-  agent[Node Agent]
-  lk[LiveKit]
+  U[Users]
+  NX[Entry]
+  RS[Room Service]
+  RGW[Room Realtime GW]
+  OR[Room Orchestrator]
+  NA[Node Agent]
+  LK[LiveKit]
 
-  user -->|HTTPS| nx
-  user -->|WSS| nx
-  nx --> rs
-  nx --> rg
-  rs --> orch
-  orch --> agent
-  agent --> lk
-  user -->|WebRTC audio| lk
+  U -->|HTTPS| NX
+  U -->|WSS| NX
+  NX --> RS
+  NX --> RGW
+  RS --> OR
+  OR --> NA
+  NA --> LK
+  U -->|WebRTC audio| LK
+
+  U ~~~ NX
+  NX ~~~ RS
+  RS ~~~ OR
+  OR ~~~ NA
+  NA ~~~ LK

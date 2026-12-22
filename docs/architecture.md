@@ -2,30 +2,30 @@
 
 ## Context
 
-The browser talks to the control plane over HTTPS and WSS. Audio goes directly to the LiveKit node that holds the room. Diagram: [diagrams/context.mmd](diagrams/context.mmd).
+Users talk to Entry over HTTPS and WSS. Audio goes directly to the LiveKit node that holds the room. Diagram: [diagrams/context.mmd](diagrams/context.mmd).
 
 In scope: rooms, membership, invites, kick, voice join/leave, placement, failover. Membership is unlimited. A room admits at most 25 users in voice.  
 Out of scope: video, chat, guilds, multi-region, splitting one room across several SFUs, moving a room off a live node because audio is poor, relay for networks that block direct UDP. Clients are ordinary users; audio goes to LiveKit over UDP.
 
 ## Containers
 
-| Component | Role |
-|---|---|
-| nginx + VIP | TLS, HTTP to Room Service, WS to Realtime Gateway |
-| Room Service | client JWT, rooms, membership, kick, LiveKit token |
-| Orchestrator | placement, failover, command to the Agent of one node |
-| Realtime Gateway | WS auth and room events |
-| Node Agent | one per media host: heartbeat, ownership, LiveKit API |
-| LiveKit | SFU of that host |
-| systemd | stop LiveKit if the Agent process is gone |
-| Postgres | users, rooms, invites, memberships |
-| Redis | placement, voice presence, heartbeats, pub/sub |
+| Component         | Role                                                                   |
+|-------------------|------------------------------------------------------------------------|
+| Entry             | VirtualIP and nginx: TLS, HTTP to Room Service, WS to Room Realtime GW |
+| Room Service      | client JWT, rooms, membership, kick, LiveKit token                     |
+| Room Orchestrator | placement, failover, command to the Agent of one node                  |
+| Room Realtime GW  | WS auth and room events                                                |
+| Node Agent        | one per Media host: heartbeat, ownership, LiveKit API                  |
+| LiveKit           | SFU of that host                                                       |
+| systemd           | stop LiveKit if the Agent process is gone                              |
+| Postgres          | users, rooms, invites, memberships                                     |
+| Redis             | placement, voice presence, heartbeats, pub/sub                         |
 
-A new media host is LiveKit, Node Agent, and systemd. Orchestrator calls the Agent by `node:{id}:addr`.
+A new Media host is LiveKit, Node Agent, and systemd. Room Orchestrator calls the Agent by `node:{id}:addr`.
 
 LiveKit has a built-in relay, `turn.enabled`, off by default. It can be turned on later. It is out of scope.
 
-Client JWT is issued by Room Service and checked by Room Service and Realtime Gateway.  
+Client JWT is issued by Room Service and checked by Room Service and Room Realtime GW.  
 `voice/join` returns a LiveKit access token signed with that node's secret. LiveKit checks this token. The client JWT is not sent to LiveKit.
 
 `nodeId` is the LiveKit that holds the room. `placementIteration` is the placement counter and grows when the room moves.
@@ -36,7 +36,7 @@ Postgres stores durable state. All reads and writes go to the primary through HA
 
 Redis stores live state: `{nodeId, placementIteration}`, who is in voice, membership cache, heartbeats, node addresses. Sentinel returns the current Redis primary.
 
-Room events go through Redis `room-events`. Realtime Gateway pushes them to its sockets.
+Room events go through Redis `room-events`. Room Realtime GW pushes them to its sockets.
 
 ## Runtime
 

@@ -1,18 +1,21 @@
-flowchart TB
-  C[Browser]
+flowchart LR
+  U[Users]
   NX[nginx]
   RS[Room Service]
-  OR[Orchestrator]
-  RGW[Realtime Gateway]
-  NA[Node Agent]
-  WD[systemd]
-  LK[LiveKit]
+  OR[Room Orchestrator]
+  RGW[Room Realtime GW]
   PG[(Postgres primary)]
   RD[(Redis)]
 
-  C -->|HTTPS| NX
-  C -->|WSS| NX
-  C -->|WebRTC| LK
+  subgraph media["Media host"]
+    NA[Node Agent]
+    LK[LiveKit]
+    WD[systemd]
+  end
+
+  U -->|HTTPS| NX
+  U -->|WSS| NX
+  U -->|WebRTC| LK
   NX --> RS
   NX --> RGW
   RS --> PG
@@ -25,3 +28,8 @@ flowchart TB
   NA -->|LiveKit API| LK
   NA --> RD
   WD -->|no Agent: stop| LK
+
+  U ~~~ NX
+  NX ~~~ RS
+  RS ~~~ OR
+  OR ~~~ NA
