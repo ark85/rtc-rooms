@@ -52,9 +52,12 @@ flowchart LR
   SENT --> RDP
   RDP --> RDR
 
-  RS -->|place| OR
+  RS -->|place, close, remove| OR
+  RGW -->|membership| RS
   OR -->|node addr| NA
+  OR -->|relocate token| RS
   NA --> LK
+  NA -->|participant events| RS
   SYS -->|no Agent: stop| LK
 
   U ~~~ VIP

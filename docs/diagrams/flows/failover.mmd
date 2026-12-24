@@ -24,6 +24,7 @@ sequenceDiagram
   OR->>RD: place rooms on B, placementIteration+1
   OR->>RD: who is in voice
   OR->>RS: LiveKit token for B
+  RS->>RD: room session nodeId and placementIteration
   RS-->>OR: token
   OR->>RD: PUBLISH relocate
   RD-->>GW: room-events
