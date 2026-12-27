@@ -57,7 +57,7 @@ Room delete calls Orchestrator `close`. Leave, kick, voice leave, reconnect, and
 | POST | `/internal/livekit/participant-joined` | `{roomId, userId, nodeId, placementIteration, participantSid?}` | 204 | Room Node Agent |
 | POST | `/internal/livekit/participant-left` | same | 204 | Room Node Agent |
 
-`/internal/livekit-token` signs only when the user is still a member, still in voice, and `nodeId` and `placementIteration` match `room:{id}:session`. Otherwise 404 and Orchestrator skips `relocate` for that user. A successful sign starts the 15 s join timeout. `/internal/rooms/{roomId}/voice-reconnect` starts that timeout for every user currently in `room:{id}:voice`.
+`/internal/livekit-token` signs only when the user is still a member, still in voice, and `nodeId` and `placementIteration` match `room:{id}:session`. Otherwise 404 and Orchestrator skips `relocate` for that user. A successful sign starts the 30 s join timeout. `/internal/rooms/{roomId}/voice-reconnect` starts that timeout for every user currently in `room:{id}:voice`. Room Orchestrator calls it when failover of the node begins.
 
 Participant events are applied only when `nodeId` and `placementIteration` match the current session. A late event still returns 204.
 

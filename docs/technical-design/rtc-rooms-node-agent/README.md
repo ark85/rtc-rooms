@@ -8,6 +8,7 @@ Index: [../README.md](../README.md).
 
 | Method | Path | Auth | Request | Success | Consumers |
 |---|---|---|---|---|---|
+| GET | `/internal/livekit` | `X-Internal-Token` | — | `{reachable}` | Room Orchestrator |
 | POST | `/internal/rooms/{roomId}/open` | `X-Internal-Token` | `{placementIteration}` | 204 | Room Orchestrator |
 | POST | `/internal/rooms/close` | `X-Internal-Token` | `{roomIds}` | 204 | Room Orchestrator |
 | POST | `/internal/rooms/{roomId}/participants/{userId}/remove` | `X-Internal-Token` | — | 204 | Room Orchestrator |
@@ -15,6 +16,8 @@ Index: [../README.md](../README.md).
 | GET | `/api/health-check/ping` | none | — | `{status:"ok"}` | watchdog, Docker healthcheck |
 | GET | `/api/livekit/status` | none | — | `{keep}` | LiveKit watchdog |
 | GET | `/actuator/prometheus` | none | — | metrics | Prometheus |
+
+`GET /internal/livekit` returns `{reachable:true}` when LiveKit on that host answers `ListRooms`. Orchestrator treats a missing heartbeat as a live media node while that answer is true.
 
 `open` creates the LiveKit room. Room placed on another node, or a stale `placementIteration`, → 409. LiveKit down → 503. Orchestrator treats any open failure as place failure. The Agent refreshes `node:{id}:heartbeat` only while LiveKit answers.
 

@@ -20,7 +20,7 @@ The services of rtc-rooms live in separate repositories. Redis keys and room eve
 - Each event type has one publisher.
 - Every event has the envelope `version`, `type`, `roomId`.
 - A node is available when `node:{id}:heartbeat` exists and `node:{id}:agent` equals that `nodeId`.
-- A missing heartbeat while Redis is down, or during the recovery grace after Redis returns, is not a dead node.
+- A missing heartbeat while Redis is down, or during the recovery grace after Redis returns, is not a dead node. A missing heartbeat is also not a dead node while the Agent still reports that LiveKit on that host answers.
 
 ### Relocate
 
@@ -45,7 +45,7 @@ Any mechanism is allowed if it keeps that effect: systemd, a compose dependency 
 ### Metrics
 
 - `voice_users` is exported by Room Node Agent.
-- RTO is exported by Room Orchestrator: from expiry of `node:{id}:heartbeat` to `PUBLISH` of `relocate`. This is part of RTO. The p95 &lt; 10 s target also includes detection and client reconnect; the failover test measures it.
+- RTO is exported by Room Orchestrator: from expiry of `node:{id}:heartbeat` to `PUBLISH` of `relocate`. This is part of recovery. The 30 s client retry window in [ADR 0001](0001-initial-design.md) starts at the client connection-problem state. If voice is not restored, the UI stays in Connection problems and the user can leave voice and join again.
 - Dual-home is counted from the rooms each Agent sees in LiveKit, not from `room:{id}:session`. Each Agent exports `livekit_room` with `room_id` for every room open on its LiveKit.
 
 ## Consequences

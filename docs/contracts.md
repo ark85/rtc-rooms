@@ -24,9 +24,9 @@ Only the writer writes and deletes a key.
 | `node:{id}:address` | string, JSON `{agentUrl, wsUrl}` | Room Node Agent | Room Orchestrator | none |
 | `node:{id}:load` | string, number of users in voice on that LiveKit | Room Node Agent | Room Orchestrator | — |
 | `orchestrator:failover-leader` | string, instance id of the Orchestrator that scans dead nodes and runs failover | Room Orchestrator | Room Orchestrator | 3 s |
-| `orchestrator:failover:{nodeId}` | string, instance id of the orchestrator that moves rooms of that node | Room Orchestrator | Room Orchestrator | 20 s |
+| `orchestrator:failover:{nodeId}` | string, instance id of the orchestrator that moves rooms of that node | Room Orchestrator | Room Orchestrator | 40 s |
 
-A missing heartbeat while Redis is down is not a dead node. After Redis is reachable again, a missing heartbeat during the recovery grace is not a dead node. A node is available when `node:{id}:heartbeat` exists and `node:{id}:agent` equals that `nodeId`. Node secrets are never stored in Redis. TTL `—` means the timeout is not specified.
+A missing heartbeat while Redis is down is not a dead node. After Redis is reachable again, a missing heartbeat during the recovery grace is not a dead node. A missing heartbeat is also not a dead node while the Agent still reports that LiveKit on that host answers. A node is available when `node:{id}:heartbeat` exists and `node:{id}:agent` equals that `nodeId`. Node secrets are never stored in Redis. TTL `—` means the timeout is not specified.
 
 ## Channel `room-events`
 
@@ -49,6 +49,6 @@ JSON. Every message has `version`, `type`, `roomId`. `version` is `ROOM_EVENTS_C
 
 - One token per user and room. Lifetime 5 min. The node is chosen by `wsUrl`, not by a field inside the token.
 - `voice/join` returns `wsUrl`, `token`, `nodeId`, and `placementIteration`.
-- For `relocate`, Room Orchestrator first asks Room Service to start the join timeout for every user in `room:{id}:voice`, then asks for a token per user and sends `nodeId` and `placementIteration`. Room Service signs only if the user is still a member, still in voice, and both match the current `room:{id}:session`. No token means no `relocate` for that user.
+- When failover of a node begins, Room Orchestrator asks Room Service to start the join timeout for every user in `room:{id}:voice` of that node's rooms, then closes, places, and relocates. For `relocate`, Room Orchestrator asks for a token per user and sends `nodeId` and `placementIteration`. Room Service signs only if the user is still a member, still in voice, and both match the current `room:{id}:session`. No token means no `relocate` for that user.
 - Participant join and leave events carry `nodeId` and `placementIteration`. Room Service applies an event only when both match the current `room:{id}:session`. A late event from an earlier stay of the same node is ignored.
 - No service or client logs a token or a full `relocate` message. Log `type`, `roomId`, `userId`, `placementIteration`.

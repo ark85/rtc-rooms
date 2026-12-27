@@ -2,7 +2,7 @@
 
 Voice rooms: one room on one LiveKit node, at most 25 users in voice, one datacenter. Membership has no size cap.
 
-Target: 1M concurrent voice users, join p95 &lt; 1.5 s, failover RTO p95 &lt; 10 s.
+Target: 1M concurrent voice users, join p95 &lt; 1.5 s. After the client detects a connection problem it retries returning to voice for up to 30 s; if that fails, the UI stays in Connection problems and the user can leave voice and join again.
 
 | File | Content |
 |---|---|

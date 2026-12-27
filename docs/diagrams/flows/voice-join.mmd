@@ -46,4 +46,4 @@ sequenceDiagram
   LK->>NA: participant joined
   NA->>RS: participant joined, nodeId, placementIteration
 
-  Note over RS,LK: no LiveKit connect in 15 s, or disconnect on the same node: clear presence, voice_left. Failover keeps presence
+  Note over RS,LK: no LiveKit connect in 30 s, or disconnect on the same node: clear presence, voice_left. Failover keeps presence and starts the same 30 s window when node failover begins
