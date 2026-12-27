@@ -2,7 +2,7 @@
 
 Voice rooms service.
 
-Architecture: [docs/README.md](docs/README.md).
+Architecture: [docs/README.md](docs/README.md). Service APIs: [docs/technical-design/](docs/technical-design/).
 
 ## How to start
 
@@ -19,7 +19,7 @@ In every backend repository:
 * Fill `.env` from `.env.example`
   * Generate `JWT_SECRET` by e.g. `Encoders.BASE64.encode(Jwts.SIG.HS256.key().build().getEncoded())`
   * Generate LiveKit keys with `docker run --rm livekit/livekit-server:v1.9.11 generate-keys`
-  * Use the same `JWT_SECRET`, `INTERNAL_TOKEN`, `REDIS_PASSWORD`, and LiveKit keys in every repository that needs them
+  * Use the same `JWT_SECRET`, `INTERNAL_TOKEN`, `REDIS_PASSWORD`, `ROOM_EVENTS_CONTRACT_VERSION`, and LiveKit keys in every repository that needs them
 * Call `docker compose up -d`
   * Add `--build` after application changes
 

@@ -1,6 +1,6 @@
 flowchart LR
   U[Users]
-  NX[nginx]
+  NX[Entry]
   RS[Room Service]
   OR[Room Orchestrator]
   RGW[Room Realtime GW]
@@ -10,7 +10,7 @@ flowchart LR
   subgraph media["Media host"]
     NA[Room Node Agent]
     LK[LiveKit]
-    WD[systemd]
+    WD[watchdog]
   end
 
   U -->|HTTPS| NX
@@ -25,7 +25,7 @@ flowchart LR
   RGW --> RD
   RGW -->|membership| RS
   OR --> RD
-  OR -->|node addr| NA
+  OR -->|agentUrl| NA
   OR -->|relocate token| RS
   NA -->|LiveKit API| LK
   NA --> RD

@@ -7,6 +7,7 @@ Target: 1M concurrent voice users, join p95 &lt; 1.5 s, failover RTO p95 &lt; 10
 | File | Content |
 |---|---|
 | [architecture.md](architecture.md) | C4 context, containers, data, runtime |
+| [technical-design/](technical-design/) | HTTP and WebSocket APIs, one folder per service |
 | [contracts.md](contracts.md) | Redis keys, room events, LiveKit tokens between services |
 | [diagrams/context.mmd](diagrams/context.mmd) | C4 L1 |
 | [diagrams/containers.mmd](diagrams/containers.mmd) | C4 L2 |
