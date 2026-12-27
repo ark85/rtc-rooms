@@ -18,7 +18,7 @@ Index: [../README.md](../README.md).
 
 `open` creates the LiveKit room. Room placed on another node, or a stale `placementIteration`, → 409. LiveKit down → 503. Orchestrator treats any open failure as place failure. The Agent refreshes `node:{id}:heartbeat` only while LiveKit answers.
 
-The webhook accepts `participant_joined`, `participant_left`, and `participant_connection_aborted`. The Agent forwards join and leave to Room Service only while the room stays on this node. Notify tries every Room Service URL and retries that round up to 3 times. If Room Service still has not accepted the event, or Redis is down, the webhook returns 503 so LiveKit retries. Invalid webhook signature → 401.
+The webhook accepts `participant_joined`, `participant_left`, and `participant_connection_aborted`. The Agent forwards join and leave to Room Service only while the room stays on this node. Notify tries every Room Service URL and retries that round up to 3 times. If Room Service still has not accepted the event, or Redis is down, the webhook returns 503 so LiveKit retries. The Agent also keeps the undelivered participant event and retries it every 1 s until Room Service accepts it. A later leave of the same participant drops a queued join of that sid. Invalid webhook signature → 401.
 
 Watchdog starts LiveKit only after ping succeeds and status is `{keep:true}`. After two misses it stops LiveKit.
 

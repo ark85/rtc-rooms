@@ -26,7 +26,7 @@ Only the writer writes and deletes a key.
 | `orchestrator:failover-leader` | string, instance id of the Orchestrator that scans dead nodes and runs failover | Room Orchestrator | Room Orchestrator | 3 s |
 | `orchestrator:failover:{nodeId}` | string, instance id of the orchestrator that moves rooms of that node | Room Orchestrator | Room Orchestrator | 20 s |
 
-A missing heartbeat while Redis is down is not a dead node. A node is available when `node:{id}:heartbeat` exists and `node:{id}:agent` equals that `nodeId`. Node secrets are never stored in Redis. TTL `—` means the timeout is not specified.
+A missing heartbeat while Redis is down is not a dead node. After Redis is reachable again, a missing heartbeat during the recovery grace is not a dead node. A node is available when `node:{id}:heartbeat` exists and `node:{id}:agent` equals that `nodeId`. Node secrets are never stored in Redis. TTL `—` means the timeout is not specified.
 
 ## Channel `room-events`
 

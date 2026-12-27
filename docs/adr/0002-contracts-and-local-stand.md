@@ -20,6 +20,7 @@ The services of rtc-rooms live in separate repositories. Redis keys and room eve
 - Each event type has one publisher.
 - Every event has the envelope `version`, `type`, `roomId`.
 - A node is available when `node:{id}:heartbeat` exists and `node:{id}:agent` equals that `nodeId`.
+- A missing heartbeat while Redis is down, or during the recovery grace after Redis returns, is not a dead node.
 
 ### Relocate
 

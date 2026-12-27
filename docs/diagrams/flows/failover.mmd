@@ -10,7 +10,7 @@ sequenceDiagram
 
   NA->>RD: heartbeat
   OR->>RD: heartbeat of 1 missed
-  Note over OR,RD: Redis down: rooms stay on 1, move waits. Agent keeps rooms if Redis is unreachable
+  Note over OR,RD: Redis down: rooms stay on 1, move waits. After Redis returns, failover waits a recovery grace for heartbeats. Agent keeps rooms if Redis is unreachable
   OR->>RD: rooms on 1, node:1:address
   alt Agent reachable
     OR->>NA: close rooms

@@ -16,6 +16,8 @@ Index: [../README.md](../README.md).
 
 `place` returns the current placement when the room already sits on a live node, and opens the room on that Agent. First placement is `SET NX` on `room:{id}:session`. Room Orchestrator learns nodes from Redis keys written by Room Node Agent. A node is chosen only when remaining voice slots are at least 25. No live node, Redis down, or Agent open failure → 503.
 
+While Redis is down, failover waits. After Redis is reachable again, the failover leader waits `REDIS_RECOVERY_GRACE` (default 5 s) before treating a missing heartbeat as a dead node. Before moving rooms it rechecks that the node is still not alive.
+
 `close` and `remove` succeed with 204 when the room has no session. `remove` looks up the current node and forwards to that Agent.
 
 | Method | Path | Consumers |
