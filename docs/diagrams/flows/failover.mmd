@@ -1,41 +1,44 @@
 sequenceDiagram
-  participant NA as Room Node Agent A
+  participant NA as Room Node Agent 1
   participant OR as Room Orchestrator
   participant RD as Redis
   participant RS as Room Service
   participant GW as Room Realtime GW
   participant U as Users
-  participant LKA as LiveKit A
-  participant LKB as LiveKit B
+  participant LK1 as LiveKit 1
+  participant LK2 as LiveKit 2
 
   NA->>RD: heartbeat
-  OR->>RD: heartbeat of A missed
-  Note over OR,RD: Redis down: rooms stay on A, move waits. Agent keeps rooms if Redis is unreachable
-  OR->>RD: rooms on A, node:A:addr
+  OR->>RD: heartbeat of 1 missed
+  Note over OR,RD: Redis down: rooms stay on 1, move waits. After Redis returns, failover waits a recovery grace for heartbeats. A missing heartbeat is not a dead node while Agent still reports LiveKit reachable. Agent keeps rooms if Redis is unreachable
+  OR->>RD: rooms on 1, node:1:address
   alt Agent reachable
     OR->>NA: close rooms
-    NA->>LKA: close rooms
+    NA->>LK1: close rooms
     NA-->>OR: closed
   else Agent process gone
-    Note over NA,LKA: systemd stops LiveKit
+    Note over NA,LK1: watchdog stops LiveKit
   else Agent isolated, Redis reachable
-    Note over NA,RD: no ownership for 5 s: Agent stops LiveKit
+    Note over NA,RD: rooms still open on LiveKit 1 for 5 s while session names another node: Agent stops LiveKit
   end
-  OR->>RD: place rooms on B, placementIteration+1
+  OR->>RD: place rooms on 2, placementIteration+1
+  alt close on 1 did not succeed
+    Note over OR,NA: wait PLACEMENT_WAIT so Agent 1 can drop rooms that session no longer names
+  end
   OR->>RD: who is in voice
-  OR->>RS: LiveKit token for B
+  OR->>RS: LiveKit token for 2
   RS->>RD: room session nodeId and placementIteration
   RS-->>OR: token
   OR->>RD: PUBLISH relocate
   RD-->>GW: room-events
   alt client has WS
-    GW-->>U: relocate, URL and token of B
-    U->>LKA: disconnect
-    U->>LKB: connect
+    GW-->>U: relocate, URL and token of 2
+    U->>LK1: disconnect
+    U->>LK2: connect
   else no WS
-    Note over U: audio drop, random pause up to 1 s
+    Note over U: audio drop, retry voice/join up to 30 s
     U->>RS: voice/join
-    RS-->>U: URL and token of B
-    U->>LKB: connect
+    RS-->>U: URL and token of 2
+    U->>LK2: connect
   end
   Note over OR,RD: failover keeps voice presence. Maintenance uses the same path

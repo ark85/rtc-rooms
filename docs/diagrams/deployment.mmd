@@ -28,7 +28,7 @@ flowchart LR
   subgraph media["Media host"]
     NA[Room Node Agent]
     LK[LiveKit]
-    SYS[systemd]
+    SYS[watchdog]
   end
 
   U -->|HTTPS / WSS| VIP
@@ -54,7 +54,7 @@ flowchart LR
 
   RS -->|place, close, remove| OR
   RGW -->|membership| RS
-  OR -->|node addr| NA
+  OR -->|agentUrl| NA
   OR -->|relocate token| RS
   NA --> LK
   NA -->|participant events| RS

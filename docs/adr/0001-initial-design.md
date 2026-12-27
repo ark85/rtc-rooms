@@ -7,7 +7,7 @@
 
 rtc-rooms is voice rooms: rooms, membership, invites, kick. No guilds, chat, or video.
 
-Audio on one SFU grows as `n(n−1)`. A dead Media host drops the call. Room control must survive that host. A client can also disappear without `voice/leave`. Target: 1M concurrent voice users, seasonal peak 3M, join p95 &lt; 1.5 s, failover RTO p95 &lt; 10 s, one datacenter.
+Audio on one SFU grows as `n(n−1)`. A dead Media host drops the call. Room control must survive that host. A client can also disappear without `voice/leave`. Target: 1M concurrent voice users, seasonal peak 3M, join p95 &lt; 1.5 s, client retry of up to 30 s after a connection problem, one datacenter.
 
 ## Decision
 
@@ -23,10 +23,12 @@ One room sits on one LiveKit. Membership has no size cap. A room admits at most 
 | Room Service      | client JWT, rooms, membership, kick, LiveKit token                     |
 | Room Orchestrator | placement, failover, command to the Agent of one node                  |
 | Room Realtime GW  | WS auth and room events                                                |
-| Room Node Agent   | one per Media host: heartbeat, ownership, LiveKit API                  |
+| Room Node Agent   | one per Media host: heartbeat, placement check, LiveKit API            |
 | systemd           | stop LiveKit if the Agent process is gone                              |
 
-A new Media host is LiveKit, Room Node Agent, and systemd. Room Orchestrator calls the Agent by `node:{id}:addr`. Clients reach LiveKit over direct UDP.
+A new Media host is LiveKit, Room Node Agent, and systemd. Room Orchestrator learns Media nodes from Redis keys written by Room Node Agent: `node:{id}:heartbeat`, `node:{id}:agent`, `node:{id}:address`, `node:{id}:load`. A node is available when `node:{id}:heartbeat` exists and `node:{id}:agent` equals that `nodeId`. Room Orchestrator calls the Agent by `agentUrl` from `node:{id}:address`. Clients reach LiveKit over direct UDP.
+
+Among Room Orchestrator instances, the failover leader is the only instance that scans dead nodes and runs failover.
 
 ### Tokens
 
@@ -48,9 +50,11 @@ Users use HTTPS and WSS through Entry. Audio goes directly to the LiveKit of the
 
 If a media node dies: close rooms on A, place them on B, increment `placementIteration`, send `relocate` with a new token. If the client has no WS, it calls `voice/join` after the audio drop. Stopping a node for maintenance uses the same path. Failover keeps voice presence.
 
-No node capacity → 503. Room already has 25 users in voice → 409. A user already in that voice room can reconnect. After 503 or a drop, the client retries after a random pause of up to 1 s.
+No node capacity → 503. A node is chosen only when its remaining voice slots are at least 25, so a placed room can still fill to the voice cap. Room already has 25 users in voice → 409. A user already in that voice room can reconnect. After 502, 503, 504, a network error, or a drop, the client retries `voice/join` for up to 30 s, with a random pause of up to 1 s between attempts.
 
-A new `voice/join` of the same user closes the previous voice session and emits `voice_left`. If the client does not connect to LiveKit within 15 s after `voice/join`, Room Service clears voice presence and the room gets `voice_left`. If LiveKit reports disconnect while the room stays on that node, voice presence is also cleared. Silence does not clear presence.
+A new `voice/join` of the same user closes the previous voice session and emits `voice_left`. If the client does not connect to LiveKit within 30 s after `voice/join`, Room Service clears voice presence and the room gets `voice_left`. When failover of a node begins, Room Service starts the same 30 s window for every user still in voice on that node's rooms. If LiveKit reports disconnect while the room stays on that node, voice presence is also cleared. Silence does not clear presence.
+
+After the client detects a voice connection problem, it retries returning to voice for up to 30 s. If voice is not restored, the UI stays in Connection problems; the user can leave voice and join again. Orchestrator RTO stays the interval from heartbeat expiry to `PUBLISH` of `relocate`. `orchestrator:failover:{nodeId}` TTL is 40 s so one node failover can finish inside that window.
 
 Cluster capacity covers the seasonal peak of 3M users in voice and spare capacity to place rooms from failed media nodes. The 3M figure is the peak to serve, not the spare.
 
